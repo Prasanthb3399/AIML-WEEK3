@@ -1,0 +1,18 @@
+feature_name,source_column(s),calculation_or_encoding,output_type,business_rationale,missing_and_edge_case_treatment
+invoice_month,invoice_date,Calendar month number (1–12),categorical,Captures monthly invoice seasonality,Missing if invoice date missing; model input imputed with training mode
+invoice_quarter,invoice_date,Calendar quarter (1–4),categorical,Captures quarterly business cycles,Missing if invoice date missing; model input imputed with training mode
+invoice_weekday,invoice_date,Weekday number (Monday=0 to Sunday=6),categorical,Captures working-day patterns,Missing if invoice date missing; model input imputed with training mode
+month_end_flag,invoice_date,1 when invoice date is in final 3 calendar days of month; else 0,int8,Captures month-end processing patterns,0/1 when invoice date available
+payment_term_length,"invoice_date, due_date",(due_date - invoice_date).days,numeric,Measures contractual payment period,Missing if either date missing; imputed from training median for model input
+days_until_due,"due_date, prediction_date",(due_date - invoice_date).days at invoice-issue prediction point,numeric,Measures time remaining until due date,Same value as term length at this prediction point; missing dates imputed from training median
+number_of_earlier_invoices,"customer_id, invoice_date",Count same-customer invoices with invoice_date strictly earlier than current invoice date,integer,Measures prior customer relationship activity,0 when customer has no earlier invoices; same-day excluded
+previous_average_delay,"customer_id, payment_date, due_date",Mean prior (payment_date - due_date).days where payment_date is strictly before current invoice date,numeric,Summarizes prior settlement timeliness,NaN where no previously settled invoice; training-median imputation only in model matrix
+previous_late_payment_rate,"customer_id, payment_date, due_date",Prior settled invoices paid after due date / all eligible prior settled invoices,"numeric [0,1]",Measures historical late-payment propensity,NaN where no prior settled invoice; training-median imputation only in model matrix
+historical_average_invoice_value,"customer_id, currency, invoice_date, amount","Mean same-customer, same-currency amount from invoices issued strictly earlier",numeric,Captures customer's prior invoice size without mixing currencies,NaN where no prior amount; training-median imputation only in model matrix
+log_amount,amount,ln(1 + amount) for nonnegative amounts,numeric,Reduces right skew in invoice amount,NaN for negative/missing; training-median imputation in model matrix
+amount_relative_to_customer_average,"amount, historical_average_invoice_value","Current amount / prior same-currency customer mean, only when mean > 0",numeric ratio,Shows whether current invoice is unusually large for the customer,NaN where no history or prior mean is zero; training-median imputation
+amount_bucket,"amount, currency, train partition",Low/medium/high using currency-specific training-set 33rd and 66th percentiles,categorical,Provides interpretable invoice size bands,Missing amounts tagged missing; unknown currency uses global train quantiles
+currency,currency,Uppercase currency code from source,categorical,Keeps monetary units distinct,Training-mode imputation if missing
+business_code,business_code,Source business unit category,categorical,May capture business-unit process differences,Training-mode imputation if missing
+cust_payment_terms,cust_payment_terms,Source payment-terms category,categorical,Captures contractual terms,Training-mode imputation if missing
+document type,document type,Source document category,categorical,Captures document-process differences,Training-mode imputation if missing
